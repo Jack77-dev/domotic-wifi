@@ -1,5 +1,7 @@
 # Configuration arduino-cli du sketch wifi-interface (ESP32-C6 #2, IHM web WiFi)
-# fqbn de base (pas d'options Zigbee ici, cf. ci.json : CONFIG_SOC_WIFI_SUPPORTED) :
-default_fqbn: esp32:esp32:esp32c6
+# fqbn de base (pas d'options Zigbee ici, cf. ci.json : CONFIG_SOC_WIFI_SUPPORTED)
+# CDCOnBoot=cdc : "USB CDC On Boot" = Enabled -> Serial passe par l'USB natif (COM5) ;
+# sinon Serial = UART0 sur broches GPIO et les logs du sketch n'apparaissent pas sur COM5
+default_fqbn: esp32:esp32:esp32c6:CDCOnBoot=cdc
 # Port COM de la carte WiFi (ESP32-C6 #2) :
 default_port: COM5
