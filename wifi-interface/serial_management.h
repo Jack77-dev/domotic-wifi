@@ -1,4 +1,5 @@
 /* doc: serial management
+  30/11/2026, version 2.1 : delai minimum de 50 ms entre le debut d'une ecriture Serial2 et la fin de l'ecriture precedente (anti-saturation)
   22/10/2026, version 2.0 : intégration modification IA Gemini
     ajout daisy chain test
     optimisation du code (pour eviter les String pour protéger pb mémoire)
@@ -42,6 +43,25 @@ char last_msg_read[MAX_MSG_LEN] = "";
 unsigned long last_read_time = 0; 
 long nb_appels = 0; 
 long nb_write = 0; 
+
+/* delai minimum entre le debut d'une ecriture sur Serial2 et la fin de l'ecriture precedente
+   (evite de saturer Serial2 avec une salve de messages) */
+#define SERIAL2_MIN_DELAY_MS 50
+unsigned long serial2_last_write_end = 0;   // millis() de la fin de la derniere ecriture Serial2
+bool serial2_deja_ecrit = false;
+
+// ecriture pacee sur Serial2 : attend si besoin que SERIAL2_MIN_DELAY_MS se soient ecoulees depuis la fin de la derniere ecriture
+void serial2_write(const String &texte) {
+  unsigned long maintenant = millis();
+  if (serial2_deja_ecrit && (maintenant - serial2_last_write_end) < SERIAL2_MIN_DELAY_MS) {
+    delay(SERIAL2_MIN_DELAY_MS - (maintenant - serial2_last_write_end));
+  }
+  Serial2.print(texte);
+  Serial2.flush();
+  serial2_last_write_end = millis();   // memorise la fin de cette ecriture
+  serial2_deja_ecrit = true;
+}
+
 int input_read(int param, char* output_buffer, size_t max_out_len);
 
 String serial_read(int param) {
@@ -166,8 +186,7 @@ int input_read(int param, char* output_buffer, size_t max_out_len) {
   // 2. Si le message ne nous est pas destiné, on le propage obligatoirement dans l'anneau
   if (TEST_MODE) {
     if (strcmp(DST, MySerialName) != 0 && strcmp(DST, "*") != 0) {
-      Serial2.print(message_lu);
-      Serial2.print('\n');
+      serial2_write(String(message_lu) + '\n');
       if (xTrace) { Serial.print("Propagation anneau (Serial2) : "); Serial.println(message_lu); }
       return 0; 
     }
@@ -186,8 +205,7 @@ int input_read(int param, char* output_buffer, size_t max_out_len) {
     // Si c'est un broadcast (*), dans un anneau, on le consomme MAIS on le laisse aussi repartir 
     // pour que les voisins suivants le reçoivent (sauf si c'est déjà passé partout, géré par le tour complet).
     if (strcmp(DST, "*") == 0 && TEST_MODE) {
-      Serial2.print(message_lu);
-      Serial2.print('\n');
+      serial2_write(String(message_lu) + '\n');
     }
 
     return (int)cmd_len+strlen(SRC)+1;
@@ -212,7 +230,7 @@ void serial_write(String message) {
   if ( lgOut>99 ) { lgOut+=1; }
   Texte = "D;"+String(lgOut)+Texte+'\n';
   if (xTrace) { Serial.print("Output=");Serial.print(Texte); }
-  Serial2.print(Texte);Serial2.flush();
+  serial2_write(Texte);
 }
 
 
